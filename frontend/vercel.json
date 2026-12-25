@@ -1,4 +1,5 @@
 {
+  "outputDirectory": "dist/lass-and-lad-frontend/browser",
   "rewrites": [
     {
       "source": "/(.*)",
