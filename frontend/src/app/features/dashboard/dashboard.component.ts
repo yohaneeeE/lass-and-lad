@@ -63,11 +63,19 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.http
-      .get<FinancialSummary>('https://lass-and-lad-1.onrender.com/api/v1/finances/summary')
+      .get<{ status: string }>('https://lass-and-lad-1.onrender.com/api/v1/health')
       .subscribe({
-        next: (data) => {
-          this.summary.set(data);
+        next: () => {
           this.apiOffline.set(false);
+          this.summary.set({
+            collected_revenue: 0,
+            pending_verification: 0,
+            tutor_compensation: 0,
+            operating_expenses: 0,
+            monthly_rent: 3000,
+            gross_profit: 0,
+            estimated_net_profit: -3000,
+          });
         },
         error: () => {
           this.apiOffline.set(true);
