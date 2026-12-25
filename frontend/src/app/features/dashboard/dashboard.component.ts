@@ -63,7 +63,7 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.http
-      .get<FinancialSummary>('http://localhost:8000/api/v1/finances/summary')
+      .get<FinancialSummary>('https://lass-and-lad-1.onrender.com/api/v1/finances/summary')
       .subscribe({
         next: (data) => {
           this.summary.set(data);
