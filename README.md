@@ -1,70 +1,49 @@
 # Lass & Lad Tutorial Center Management System
 
-A modern, live-syncing management dashboard for **Lass & Lad Tutorial Center**, built with the same architecture as the Google Sheets Sales Dashboard: **React, TypeScript, Vite, TanStack Query, Zustand, Google Sheets API v4, and Docker**.
-
-## Features
-
-- **Live KPI Cards:** Total Students, Active Classes, Collected Revenue, and Pending/Overdue balances.
-- **Student Enrollment & Information Management:** Searchable table with status filters (`Active`, `Pending`, `Completed`, `Inactive`).
-- **Class Scheduling:** View subjects, assigned tutors, days, time slots, rooms, and enrolled counts.
-- **Financial Tracking:** Track tuition, registration, and material fees with payment status filters (`Paid`, `Pending`, `Overdue`).
-- **60-Second Auto-Refresh:** Powered by TanStack Query with a toggleable 60-second refresh interval and manual sync button.
-- **Demo Mode Fallback:** Runs immediately with built-in sample data when Google Sheets API credentials are not configured.
+A full-stack, production-ready Tutorial Center Management System for **Lass & Lad** (Kindergarten to Grade 6), built with **Angular**, **Laravel**, and **PostgreSQL**.
 
 ---
 
-## Tech Stack
-
-- **Frontend:** React 18, TypeScript, Vite, Lucide Icons
-- **State & Data Fetching:** Zustand, TanStack Query (`@tanstack/react-query`)
-- **Data Source:** Google Sheets API v4
-- **Containerization:** Docker & Docker Compose (Nginx)
+## Live Deployments
+- **Frontend (Vercel):** `https://frontend-ten-sooty-98.vercel.app`
+- **Backend API (Render):** `https://lass-and-lad-1.onrender.com` (Health: `/up`, `/api/v1/health`)
+- **Database:** Neon PostgreSQL
 
 ---
 
-## Google Sheets Setup
+## Core Features
+- **Role-Based Access Control (RBAC):** Admin, Tutor, and Parent roles with strict data isolation.
+- **Student & Parent Management:** K–6 enrollment, multiple children per parent, statuses (`Active`, `Inactive`, `Graduated`, `Archived`).
+- **Tutor Management & Compensation:** Configurable hourly rates (default PHP 60/hr) and teaching-hour tracking.
+- **Scheduling & Conflict Prevention:** Operating hours (8:00 AM–7:00 PM, Mon–Sat), tutor conflict detection, and late-cancellation flagging (< 24 hours).
+- **Attendance Management:** Linked to tutorial sessions (`Present`, `Absent`, `Late`, `Excused`, `Cancelled`, `Rescheduled`).
+- **Payment & Proof Verification:** Standard rate PHP 150/student/hr, proof upload (`Pending Verification`), and admin-only approval (`Paid` / `Rejected`).
+- **Financial Dashboard:** Separates collected revenue from pending amounts, and computes tutor compensation, operating expenses, monthly rent (default PHP 3,000), gross profit, and estimated net profit.
 
-1. Create a new Google Spreadsheet with three tabs: `Students`, `Classes`, and `Finance`.
-2. Add the following header rows (Row 1) to each tab:
-   - **`Students` (`A1:G1`):** `ID | Name | Grade Level | Program | Guardian Name | Contact | Status`
-   - **`Classes` (`A1:G1`):** `Class ID | Subject | Tutor | Day | Time Slot | Room | Enrolled Count`
-   - **`Finance` (`A1:G1`):** `Invoice ID | Date | Student Name | Description | Amount | Type | Status`
-3. Share the spreadsheet as **"Anyone with the link can view"** (or use a restricted API key).
-4. Enable the **Google Sheets API** in [Google Cloud Console](https://console.cloud.google.com/) and create an API key.
-5. Copy `.env.example` to `.env` and fill in your credentials:
+---
 
-```env
-VITE_GOOGLE_SHEETS_API_KEY=your_api_key_here
-VITE_GOOGLE_SPREADSHEET_ID=your_spreadsheet_id_here
-VITE_STUDENTS_RANGE=Students!A2:G
-VITE_CLASSES_RANGE=Classes!A2:G
-VITE_FINANCE_RANGE=Finance!A2:G
+## 8-Phase Development Workflow
+
+| Phase | Agent | Status | Deliverables |
+| :--- | :--- | :--- | :--- |
+| **1. Intake** | ATLAS | Completed | [PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md), [REQUIREMENTS.md](docs/REQUIREMENTS.md), [PROGRESS.md](docs/PROGRESS.md) |
+| **2. Planning** | NOVA | Completed | [ARCHITECTURE.md](docs/ARCHITECTURE.md), [DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md), [API_SPEC.md](docs/API_SPEC.md), [DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) |
+| **3. Design** | PIXEL | Completed | [UI_DESIGN.md](docs/UI_DESIGN.md) |
+| **4. Database** | SCHEMA | Completed | PostgreSQL migrations & `DatabaseSeeder.php` |
+| **5. Backend** | FORGE | Completed | Laravel REST API, Sanctum auth, RBAC, `SchedulingService`, `FinancialService` |
+| **6. Frontend** | SPARK | Completed | Angular 19 standalone app, auth/role guards, dashboard |
+| **7. QA** | SENTINEL | Completed | [TEST_REPORT.md](docs/TEST_REPORT.md) |
+| **8. Deployment** | LAUNCH | Completed | [DEPLOYMENT.md](docs/DEPLOYMENT.md), [USER_GUIDE.md](docs/USER_GUIDE.md), Docker & Vercel configs |
+
+---
+
+## Project Structure
+```text
+lass-and-lad-system/
+├── backend/          # Laravel 11 REST API + PostgreSQL migrations & Dockerfile
+├── frontend/         # Angular 19 SPA + vercel.json
+└── docs/             # Complete 8-phase documentation
 ```
 
----
-
-## Running Locally
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. (Optional) Configure .env for live Google Sheets
-cp .env.example .env
-
-# 3. Start the development server
-npm run dev
-```
-
-Open `http://localhost:5173` in your browser.
-
----
-
-## Running with Docker
-
-```bash
-# Build and start the container
-docker compose up --build -d
-```
-
-The app will be served at `http://localhost:5173`.
+## Local Setup
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for local and cloud deployment instructions.
