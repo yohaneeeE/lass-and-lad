@@ -23,13 +23,13 @@ import { FinancialSummary } from '../../shared/models/models';
       <div class="header">
         <h1>Lass &amp; Lad Tutorial Center Dashboard</h1>
         <span class="badge" [class.live]="!apiOffline()">
-          {{ apiOffline() ? 'Backend Offline (localhost:8000)' : 'Connected to Laravel API' }}
+          {{ apiOffline() ? 'Backend Offline (Render)' : 'Connected to Laravel API' }}
         </span>
       </div>
 
       @if (apiOffline()) {
         <div class="notice">
-          Start the Laravel backend (<code>php artisan serve</code> in <code>backend/</code>) to load live PostgreSQL data.
+          Unable to reach <code>https://lass-and-lad-1.onrender.com</code>. If Render is waking up from sleep, wait 30 seconds and refresh.
         </div>
       }
 
