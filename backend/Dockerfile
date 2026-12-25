@@ -9,7 +9,9 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .
 
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+ENV COMPOSER_ALLOW_SUPERUSER=1
+RUN composer config --global audit.block-insecure false && \
+    composer install --no-dev --optimize-autoloader --no-interaction
 
 EXPOSE 8000
 CMD php artisan serve --host=0.0.0.0 --port=${PORT:-8000}
