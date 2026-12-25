@@ -144,12 +144,16 @@ const STORAGE_KEY = 'lass_and_lad_data_v1';
               <button class="btn" (click)="addStudent()">+ Enroll</button>
             </div>
             <table>
-              <thead><tr><th>Code</th><th>Name</th><th>Grade</th><th>Parent</th><th>Status</th></tr></thead>
+              <thead><tr><th>Code</th><th>Name</th><th>Grade</th><th>Parent</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 @for (s of students(); track s.code) {
                   <tr>
                     <td>{{ s.code }}</td><td><strong>{{ s.name }}</strong></td><td>{{ s.grade }}</td><td>{{ s.parent }}</td>
                     <td><span class="pill active">{{ s.status }}</span></td>
+                    <td>
+                      <button class="btn sm" (click)="toggleStudentStatus(s.code)">Toggle</button>
+                      <button class="btn sm danger" style="margin-left:6px" (click)="deleteStudent(s.code)">Delete</button>
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -174,7 +178,10 @@ const STORAGE_KEY = 'lass_and_lad_data_v1';
                     <td>{{ t.id }}</td><td><strong>{{ t.name }}</strong></td><td>{{ t.subjects }}</td>
                     <td>PHP {{ t.hourlyRate }}</td><td>{{ t.hoursTaught }} hrs</td>
                     <td><strong>PHP {{ (t.hourlyRate * t.hoursTaught) | number:'1.2-2' }}</strong></td>
-                    <td><button class="btn sm" (click)="logTutorHour(t.id)">+1 Hr</button></td>
+                    <td>
+                      <button class="btn sm" (click)="logTutorHour(t.id)">+1 Hr</button>
+                      <button class="btn sm danger" style="margin-left:6px" (click)="deleteTutor(t.id)">Delete</button>
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -200,10 +207,13 @@ const STORAGE_KEY = 'lass_and_lad_data_v1';
               <button class="btn" (click)="addSchedule()">+ Add Schedule</button>
             </div>
             <table>
-              <thead><tr><th>ID</th><th>Student</th><th>Tutor</th><th>Subject</th><th>Day</th><th>Time</th></tr></thead>
+              <thead><tr><th>ID</th><th>Student</th><th>Tutor</th><th>Subject</th><th>Day</th><th>Time</th><th>Action</th></tr></thead>
               <tbody>
                 @for (c of schedules(); track c.id) {
-                  <tr><td>{{ c.id }}</td><td>{{ c.student }}</td><td>{{ c.tutor }}</td><td>{{ c.subject }}</td><td>{{ c.day }}</td><td>{{ c.time }}</td></tr>
+                  <tr>
+                    <td>{{ c.id }}</td><td>{{ c.student }}</td><td>{{ c.tutor }}</td><td>{{ c.subject }}</td><td>{{ c.day }}</td><td>{{ c.time }}</td>
+                    <td><button class="btn sm danger" (click)="deleteSchedule(c.id)">Delete</button></td>
+                  </tr>
                 }
               </tbody>
             </table>
@@ -222,12 +232,13 @@ const STORAGE_KEY = 'lass_and_lad_data_v1';
               <button class="btn" (click)="addAttendance()">+ Record</button>
             </div>
             <table>
-              <thead><tr><th>Date</th><th>Student</th><th>Tutor</th><th>Status</th></tr></thead>
+              <thead><tr><th>Date</th><th>Student</th><th>Tutor</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 @for (a of attendance(); track $index) {
                   <tr>
                     <td>{{ a.date }}</td><td>{{ a.student }}</td><td>{{ a.tutor }}</td>
                     <td><span class="pill" [class.present]="a.status === 'Present'" [class.absent]="a.status === 'Absent'">{{ a.status }}</span></td>
+                    <td><button class="btn sm danger" (click)="deleteAttendance($index)">Delete</button></td>
                   </tr>
                 }
               </tbody>
@@ -258,6 +269,7 @@ const STORAGE_KEY = 'lass_and_lad_data_v1';
                         <button class="btn sm success" (click)="verifyPayment(p.id, 'Paid')">Approve</button>
                         <button class="btn sm danger" style="margin-left:6px" (click)="verifyPayment(p.id, 'Rejected')">Reject</button>
                       }
+                      <button class="btn sm danger" style="margin-left:6px" (click)="deletePayment(p.id)">Delete</button>
                     </td>
                   </tr>
                 }
@@ -426,5 +438,29 @@ export class DashboardComponent implements OnInit {
 
   verifyPayment(id: string, status: 'Paid' | 'Rejected') {
     this.payments.update(list => list.map(p => p.id === id ? { ...p, status } : p));
+  }
+
+  toggleStudentStatus(code: string) {
+    this.students.update(list => list.map(s => s.code === code ? { ...s, status: s.status === 'Active' ? 'Inactive' : 'Active' } : s));
+  }
+
+  deleteStudent(code: string) {
+    this.students.update(list => list.filter(s => s.code !== code));
+  }
+
+  deleteTutor(id: string) {
+    this.tutors.update(list => list.filter(t => t.id !== id));
+  }
+
+  deleteSchedule(id: string) {
+    this.schedules.update(list => list.filter(s => s.id !== id));
+  }
+
+  deleteAttendance(index: number) {
+    this.attendance.update(list => list.filter((_, i) => i !== index));
+  }
+
+  deletePayment(id: string) {
+    this.payments.update(list => list.filter(p => p.id !== id));
   }
 }
