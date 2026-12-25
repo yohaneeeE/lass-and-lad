@@ -4,6 +4,26 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', fn () => response()->json(['status' => 'ok']));
+
+    Route::get('/workspace', function () {
+        $row = \Illuminate\Support\Facades\DB::table('system_settings')
+            ->where('key', 'center_workspace_state')
+            ->first();
+        return response()->json($row ? json_decode($row->value, true) : null);
+    });
+
+    Route::post('/workspace', function (\Illuminate\Http\Request $request) {
+        \Illuminate\Support\Facades\DB::table('system_settings')->updateOrInsert(
+            ['key' => 'center_workspace_state'],
+            [
+                'value' => json_encode($request->all()),
+                'description' => 'Shared Lass & Lad workspace state',
+                'updated_at' => now(),
+            ]
+        );
+        return response()->json(['status' => 'saved']);
+    });
+
     Route::post('/auth/register', [\App\Http\Controllers\Api\AuthController::class, 'register']);
     Route::post('/auth/login', [\App\Http\Controllers\Api\AuthController::class, 'login']);
 

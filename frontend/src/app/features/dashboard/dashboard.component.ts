@@ -331,38 +331,50 @@ export class DashboardComponent implements OnInit {
   newAttStudent = ''; newAttTutor = ''; newAttStatus: AttendanceItem['status'] = 'Present';
   newPayStudent = ''; newPayAmount = 150; newPayMethod: PaymentItem['method'] = 'GCash';
 
-  constructor() {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.students) this.students.set(parsed.students);
-        if (parsed.tutors) this.tutors.set(parsed.tutors);
-        if (parsed.schedules) this.schedules.set(parsed.schedules);
-        if (parsed.attendance) this.attendance.set(parsed.attendance);
-        if (parsed.payments) this.payments.set(parsed.payments);
-        if (parsed.tutorialRate) this.tutorialRate.set(parsed.tutorialRate);
-        if (parsed.monthlyRent !== undefined) this.monthlyRent.set(parsed.monthlyRent);
-      } catch {}
-    }
+  private syncToBackend() {
+    const payload = {
+      students: this.students(),
+      tutors: this.tutors(),
+      schedules: this.schedules(),
+      attendance: this.attendance(),
+      payments: this.payments(),
+      tutorialRate: this.tutorialRate(),
+      monthlyRent: this.monthlyRent(),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    this.http.post('https://lass-and-lad-1.onrender.com/api/v1/workspace', payload).subscribe();
+  }
 
+  constructor() {
     effect(() => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        students: this.students(),
-        tutors: this.tutors(),
-        schedules: this.schedules(),
-        attendance: this.attendance(),
-        payments: this.payments(),
-        tutorialRate: this.tutorialRate(),
-        monthlyRent: this.monthlyRent(),
-      }));
+      this.students(); this.tutors(); this.schedules(); this.attendance(); this.payments(); this.tutorialRate(); this.monthlyRent();
+      if (this.initialized) {
+        this.syncToBackend();
+      }
     });
   }
 
+  private initialized = false;
+
   ngOnInit(): void {
-    this.http.get('https://lass-and-lad-1.onrender.com/api/v1/health').subscribe({
-      next: () => this.apiOffline.set(false),
-      error: () => this.apiOffline.set(true),
+    this.http.get<any>('https://lass-and-lad-1.onrender.com/api/v1/workspace').subscribe({
+      next: (data) => {
+        this.apiOffline.set(false);
+        if (data) {
+          if (data.students) this.students.set(data.students);
+          if (data.tutors) this.tutors.set(data.tutors);
+          if (data.schedules) this.schedules.set(data.schedules);
+          if (data.attendance) this.attendance.set(data.attendance);
+          if (data.payments) this.payments.set(data.payments);
+          if (data.tutorialRate) this.tutorialRate.set(data.tutorialRate);
+          if (data.monthlyRent !== undefined) this.monthlyRent.set(data.monthlyRent);
+        }
+        this.initialized = true;
+      },
+      error: () => {
+        this.apiOffline.set(true);
+        this.initialized = true;
+      },
     });
   }
 
