@@ -10,7 +10,9 @@ WORKDIR /var/www/html
 COPY . .
 
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer config --global audit.block-insecure false && \
+RUN mkdir -p bootstrap/cache storage/framework/sessions storage/framework/views storage/framework/cache storage/logs && \
+    chmod -R 775 bootstrap/cache storage && \
+    composer config --global audit.block-insecure false && \
     composer install --no-dev --optimize-autoloader --no-interaction
 
 EXPOSE 8000
