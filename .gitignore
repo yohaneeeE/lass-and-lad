@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+backend/vendor/
+backend/.env
+composer.phar
+composer-setup.php
