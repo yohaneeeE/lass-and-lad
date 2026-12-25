@@ -1,9 +1,9 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
-type Tab = 'overview' | 'students' | 'schedules' | 'attendance' | 'payments';
+type Tab = 'overview' | 'students' | 'tutors' | 'schedules' | 'attendance' | 'payments' | 'finances';
 
 interface StudentItem {
   code: string;
@@ -11,6 +11,15 @@ interface StudentItem {
   grade: string;
   parent: string;
   status: 'Active' | 'Inactive' | 'Graduated';
+}
+
+interface TutorItem {
+  id: string;
+  name: string;
+  subjects: string;
+  hourlyRate: number;
+  hoursTaught: number;
+  status: 'Active' | 'Inactive';
 }
 
 interface ScheduleItem {
@@ -37,13 +46,15 @@ interface PaymentItem {
   status: 'Pending Verification' | 'Paid' | 'Rejected';
 }
 
+const STORAGE_KEY = 'lass_and_lad_data_v1';
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   imports: [CommonModule, FormsModule],
   styles: [`
     .layout { display: flex; min-height: 100vh; background: #f4f6fb; }
-    .sidebar { width: 240px; background: #0f172a; color: #e2e8f0; padding: 24px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .sidebar { width: 240px; background: #0f172a; color: #e2e8f0; padding: 24px 16px; display: flex; flex-direction: column; gap: 6px; }
     .brand { font-size: 1.1rem; font-weight: 700; color: #fff; padding: 0 10px 16px; border-bottom: 1px solid #1e293b; margin-bottom: 8px; }
     .brand small { display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 400; margin-top: 2px; }
     .nav-btn { text-align: left; background: transparent; border: none; color: #cbd5e1; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 500; }
@@ -59,12 +70,13 @@ interface PaymentItem {
     .card strong { font-size: 1.45rem; color: #0f172a; }
     .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
     .panel h2 { font-size: 1.05rem; margin-bottom: 14px; }
-    .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
     input, select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; }
     .btn { padding: 8px 14px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
     .btn.sm { padding: 5px 10px; font-size: 0.78rem; }
     .btn.success { background: #16a34a; }
     .btn.danger { background: #dc2626; }
+    .error-msg { background: #fee2e2; color: #b91c1c; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.86rem; }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
     th { color: #64748b; font-size: 0.78rem; text-transform: uppercase; }
@@ -83,9 +95,11 @@ interface PaymentItem {
         </div>
         <button class="nav-btn" [class.active]="tab() === 'overview'" (click)="tab.set('overview')">Overview</button>
         <button class="nav-btn" [class.active]="tab() === 'students'" (click)="tab.set('students')">Students</button>
+        <button class="nav-btn" [class.active]="tab() === 'tutors'" (click)="tab.set('tutors')">Tutors &amp; Payroll</button>
         <button class="nav-btn" [class.active]="tab() === 'schedules'" (click)="tab.set('schedules')">Schedules</button>
         <button class="nav-btn" [class.active]="tab() === 'attendance'" (click)="tab.set('attendance')">Attendance</button>
         <button class="nav-btn" [class.active]="tab() === 'payments'" (click)="tab.set('payments')">Payments</button>
+        <button class="nav-btn" [class.active]="tab() === 'finances'" (click)="tab.set('finances')">Finances &amp; Rates</button>
       </aside>
 
       <main class="main">
@@ -99,22 +113,27 @@ interface PaymentItem {
         <div class="kpi-grid">
           <div class="card"><span>Active Students</span><strong>{{ students().length }}</strong></div>
           <div class="card"><span>Collected Revenue</span><strong>PHP {{ collectedRevenue() | number:'1.2-2' }}</strong></div>
-          <div class="card"><span>Pending Verification</span><strong>PHP {{ pendingVerification() | number:'1.2-2' }}</strong></div>
-          <div class="card"><span>Est. Net Profit (after PHP 3,000 rent)</span><strong>PHP {{ (collectedRevenue() - 3000) | number:'1.2-2' }}</strong></div>
+          <div class="card"><span>Tutor Compensation</span><strong>PHP {{ totalTutorComp() | number:'1.2-2' }}</strong></div>
+          <div class="card"><span>Est. Net Profit</span><strong>PHP {{ estimatedNetProfit() | number:'1.2-2' }}</strong></div>
         </div>
 
         @if (tab() === 'overview') {
           <div class="panel">
-            <h2>Quick Overview</h2>
-            <p style="color:#475569;font-size:0.92rem;">
-              Use the sidebar to enroll K–6 students, assign Mon–Sat (8:00 AM–7:00 PM) tutorial schedules, record daily attendance, and verify parent payment proofs.
+            <h2>Business Summary</h2>
+            <p style="color:#475569;font-size:0.92rem;margin-bottom:10px;">
+              All changes are saved automatically in your browser. Use the sidebar to manage K–6 students, tutors, Mon–Sat schedules (with conflict prevention), attendance, and payment verification.
+            </p>
+            <p style="color:#64748b;font-size:0.85rem;">
+              Pending Verification: <strong>PHP {{ pendingVerification() | number:'1.2-2' }}</strong> &bull;
+              Monthly Rent: <strong>PHP {{ monthlyRent() | number:'1.2-2' }}</strong> &bull;
+              Standard Rate: <strong>PHP {{ tutorialRate() }}/hr</strong>
             </p>
           </div>
         }
 
         @if (tab() === 'students') {
           <div class="panel">
-            <h2>Enroll Student</h2>
+            <h2>Enroll Student (K–6)</h2>
             <div class="form-row">
               <input [(ngModel)]="newStudentName" placeholder="Student Full Name" />
               <select [(ngModel)]="newStudentGrade">
@@ -138,13 +157,41 @@ interface PaymentItem {
           </div>
         }
 
+        @if (tab() === 'tutors') {
+          <div class="panel">
+            <h2>Tutors &amp; Payroll (Default PHP 60/hr)</h2>
+            <div class="form-row">
+              <input [(ngModel)]="newTutorName" placeholder="Tutor Full Name" />
+              <input [(ngModel)]="newTutorSubjects" placeholder="Subjects (e.g. Math, Science)" />
+              <input type="number" [(ngModel)]="newTutorRate" placeholder="Rate/hr" style="width:100px" />
+              <button class="btn" (click)="addTutor()">+ Add Tutor</button>
+            </div>
+            <table>
+              <thead><tr><th>ID</th><th>Tutor</th><th>Subjects</th><th>Rate/hr</th><th>Hours Taught</th><th>Payable</th><th>Action</th></tr></thead>
+              <tbody>
+                @for (t of tutors(); track t.id) {
+                  <tr>
+                    <td>{{ t.id }}</td><td><strong>{{ t.name }}</strong></td><td>{{ t.subjects }}</td>
+                    <td>PHP {{ t.hourlyRate }}</td><td>{{ t.hoursTaught }} hrs</td>
+                    <td><strong>PHP {{ (t.hourlyRate * t.hoursTaught) | number:'1.2-2' }}</strong></td>
+                    <td><button class="btn sm" (click)="logTutorHour(t.id)">+1 Hr</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
         @if (tab() === 'schedules') {
           <div class="panel">
             <h2>Class Schedules (Mon–Sat, 8:00 AM – 7:00 PM)</h2>
+            @if (scheduleError()) {
+              <div class="error-msg">{{ scheduleError() }}</div>
+            }
             <div class="form-row">
               <input [(ngModel)]="newSchedStudent" placeholder="Student Name" />
               <input [(ngModel)]="newSchedTutor" placeholder="Tutor Name" />
-              <input [(ngModel)]="newSchedSubject" placeholder="Subject (e.g. Math)" />
+              <input [(ngModel)]="newSchedSubject" placeholder="Subject" />
               <select [(ngModel)]="newSchedDay">
                 <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
                 <option>Thursday</option><option>Friday</option><option>Saturday</option>
@@ -190,7 +237,7 @@ interface PaymentItem {
 
         @if (tab() === 'payments') {
           <div class="panel">
-            <h2>Payments &amp; Admin Verification (PHP 150/hr)</h2>
+            <h2>Payments &amp; Admin Verification (PHP {{ tutorialRate() }}/hr)</h2>
             <div class="form-row">
               <input [(ngModel)]="newPayStudent" placeholder="Student Name" />
               <input type="number" [(ngModel)]="newPayAmount" placeholder="Amount (PHP)" />
@@ -218,6 +265,25 @@ interface PaymentItem {
             </table>
           </div>
         }
+
+        @if (tab() === 'finances') {
+          <div class="panel">
+            <h2>Financial Settings &amp; Profit Summary</h2>
+            <div class="form-row">
+              <label>Tutorial Rate (PHP/hr): <input type="number" [ngModel]="tutorialRate()" (ngModelChange)="tutorialRate.set($event)" style="width:100px" /></label>
+              <label>Monthly Rent (PHP): <input type="number" [ngModel]="monthlyRent()" (ngModelChange)="monthlyRent.set($event)" style="width:120px" /></label>
+            </div>
+            <table>
+              <tbody>
+                <tr><td>Collected Revenue (Paid)</td><td><strong>PHP {{ collectedRevenue() | number:'1.2-2' }}</strong></td></tr>
+                <tr><td>Pending Verification</td><td>PHP {{ pendingVerification() | number:'1.2-2' }}</td></tr>
+                <tr><td>Tutor Compensation</td><td>- PHP {{ totalTutorComp() | number:'1.2-2' }}</td></tr>
+                <tr><td>Monthly Rent</td><td>- PHP {{ monthlyRent() | number:'1.2-2' }}</td></tr>
+                <tr><td><strong>Estimated Net Profit</strong></td><td><strong>PHP {{ estimatedNetProfit() | number:'1.2-2' }}</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        }
       </main>
     </div>
   `,
@@ -226,10 +292,19 @@ export class DashboardComponent implements OnInit {
   private http = inject(HttpClient);
   tab = signal<Tab>('overview');
   apiOffline = signal(false);
+  scheduleError = signal('');
+
+  tutorialRate = signal(150);
+  monthlyRent = signal(3000);
 
   students = signal<StudentItem[]>([
     { code: 'STU-001', name: 'Liam Santos', grade: 'Grade 6', parent: 'Elena Santos', status: 'Active' },
     { code: 'STU-002', name: 'Chloe Reyes', grade: 'Grade 4', parent: 'Marco Reyes', status: 'Active' },
+  ]);
+
+  tutors = signal<TutorItem[]>([
+    { id: 'TUT-01', name: 'Ms. Angela Rivera', subjects: 'Math, Science', hourlyRate: 60, hoursTaught: 10, status: 'Active' },
+    { id: 'TUT-02', name: 'Mr. Daniel Torres', subjects: 'English, Filipino', hourlyRate: 60, hoursTaught: 8, status: 'Active' },
   ]);
 
   schedules = signal<ScheduleItem[]>([
@@ -247,11 +322,42 @@ export class DashboardComponent implements OnInit {
 
   collectedRevenue = computed(() => this.payments().filter(p => p.status === 'Paid').reduce((s, p) => s + p.amount, 0));
   pendingVerification = computed(() => this.payments().filter(p => p.status === 'Pending Verification').reduce((s, p) => s + p.amount, 0));
+  totalTutorComp = computed(() => this.tutors().reduce((s, t) => s + (t.hourlyRate * t.hoursTaught), 0));
+  estimatedNetProfit = computed(() => this.collectedRevenue() - this.totalTutorComp() - this.monthlyRent());
 
   newStudentName = ''; newStudentGrade = 'Grade 1'; newStudentParent = '';
+  newTutorName = ''; newTutorSubjects = ''; newTutorRate = 60;
   newSchedStudent = ''; newSchedTutor = ''; newSchedSubject = ''; newSchedDay = 'Monday'; newSchedTime = '03:30 PM - 04:30 PM';
   newAttStudent = ''; newAttTutor = ''; newAttStatus: AttendanceItem['status'] = 'Present';
   newPayStudent = ''; newPayAmount = 150; newPayMethod: PaymentItem['method'] = 'GCash';
+
+  constructor() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.students) this.students.set(parsed.students);
+        if (parsed.tutors) this.tutors.set(parsed.tutors);
+        if (parsed.schedules) this.schedules.set(parsed.schedules);
+        if (parsed.attendance) this.attendance.set(parsed.attendance);
+        if (parsed.payments) this.payments.set(parsed.payments);
+        if (parsed.tutorialRate) this.tutorialRate.set(parsed.tutorialRate);
+        if (parsed.monthlyRent !== undefined) this.monthlyRent.set(parsed.monthlyRent);
+      } catch {}
+    }
+
+    effect(() => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        students: this.students(),
+        tutors: this.tutors(),
+        schedules: this.schedules(),
+        attendance: this.attendance(),
+        payments: this.payments(),
+        tutorialRate: this.tutorialRate(),
+        monthlyRent: this.monthlyRent(),
+      }));
+    });
+  }
 
   ngOnInit(): void {
     this.http.get('https://lass-and-lad-1.onrender.com/api/v1/health').subscribe({
@@ -267,8 +373,27 @@ export class DashboardComponent implements OnInit {
     this.newStudentName = ''; this.newStudentParent = '';
   }
 
+  addTutor() {
+    if (!this.newTutorName.trim()) return;
+    const id = `TUT-0${this.tutors().length + 1}`;
+    this.tutors.update(list => [...list, { id, name: this.newTutorName, subjects: this.newTutorSubjects || 'General', hourlyRate: Number(this.newTutorRate) || 60, hoursTaught: 0, status: 'Active' }]);
+    this.newTutorName = ''; this.newTutorSubjects = '';
+  }
+
+  logTutorHour(id: string) {
+    this.tutors.update(list => list.map(t => t.id === id ? { ...t, hoursTaught: t.hoursTaught + 1 } : t));
+  }
+
   addSchedule() {
+    this.scheduleError.set('');
     if (!this.newSchedStudent.trim()) return;
+    const conflict = this.schedules().some(
+      s => s.tutor.toLowerCase() === (this.newSchedTutor || 'TBA').toLowerCase() && s.day === this.newSchedDay && s.time === this.newSchedTime
+    );
+    if (conflict) {
+      this.scheduleError.set(`Conflict: ${this.newSchedTutor} already has a class on ${this.newSchedDay} at ${this.newSchedTime}.`);
+      return;
+    }
     const id = `SCH-10${this.schedules().length + 1}`;
     this.schedules.update(list => [...list, { id, student: this.newSchedStudent, tutor: this.newSchedTutor || 'TBA', subject: this.newSchedSubject || 'General', day: this.newSchedDay, time: this.newSchedTime }]);
     this.newSchedStudent = ''; this.newSchedTutor = ''; this.newSchedSubject = '';
